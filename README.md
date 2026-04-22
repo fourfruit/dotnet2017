@@ -15,6 +15,7 @@ dotnet2017 是一個輕量級的命令列工具，可以快速創建符合 Visua
 - ⚙️ 為可執行專案自動生成 App.config
 - 🔧 支援解決方案檔案創建和專案管理
 - 🎨 完全符合 Visual Studio 2017 專案格式
+- ⚡ 一鍵建置並執行專案
 
 ## 🔧 支援的專案類型
 
@@ -124,7 +125,36 @@ dotnet2017 add MySolution.sln MyLibrary\MyLibrary.csproj
 dotnet2017 add MySolution.sln MyConsoleApp\MyConsoleApp.csproj
 ```
 
-#### 4. 顯示說明
+#### 4. 建置並執行專案
+
+```bash
+dotnet2017 run <專案檔案>
+```
+
+**參數說明：**
+- `<專案檔案>`: .csproj 檔案的路徑
+
+**功能說明：**
+- 自動尋找系統中的 MSBuild.exe
+- 使用 Debug 配置建置專案
+- 建置成功後自動執行生成的 .exe 檔案
+- 支援 Visual Studio 2017/2019/2022 和 .NET Framework SDK
+
+**範例：**
+
+```bash
+# 建置並執行專案
+dotnet2017 run MyApp\MyApp.csproj
+
+# 建置並執行主控台應用程式
+dotnet2017 run MyConsoleApp\MyConsoleApp.csproj
+```
+
+**注意：**
+- 此命令僅適用於可執行專案（Console、WinForm、WPF）
+- 類別庫專案會建置但不會執行
+
+#### 5. 顯示說明
 
 ```bash
 dotnet2017 help
@@ -150,6 +180,9 @@ dotnet2017 new console MyProject
 
 # 將專案加入解決方案
 dotnet2017 add MyProject.sln MyProject\MyProject.csproj
+
+# 建置並執行專案
+dotnet2017 run MyProject\MyProject.csproj
 ```
 
 ### 範例 2: 創建包含多個專案的解決方案
@@ -175,6 +208,17 @@ dotnet2017 new wpf MyApplication.WPF
 dotnet2017 add MyApplication.sln MyApplication.Core\MyApplication.Core.csproj
 dotnet2017 add MyApplication.sln MyApplication.Console\MyApplication.Console.csproj
 dotnet2017 add MyApplication.sln MyApplication.WPF\MyApplication.WPF.csproj
+
+# 建置並執行主控台應用程式
+dotnet2017 run MyApplication.Console\MyApplication.Console.csproj
+```
+
+### 範例 3: 快速開發和測試
+
+```bash
+# 創建並立即執行主控台應用程式
+dotnet2017 new console QuickTest
+dotnet2017 run QuickTest\QuickTest.csproj
 ```
 
 ## 📁 生成的專案結構

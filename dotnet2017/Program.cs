@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -15,6 +16,7 @@ namespace dotnet2017
         /// <param name="args"></param>
         static void Main(string[] args)
         {
+            args = new string[] { "run" };
             if (args.Length == 0)
             {
                 ShowHelp();
@@ -79,7 +81,12 @@ namespace dotnet2017
                     case "--help":
                         ShowHelp();
                         break;
-
+                    case "run":
+                        if (args.Length < 2)
+                            MSBuildAndRun();
+                        else
+                            MSBuildAndRun(args[1]);
+                        break;
                     default:
                         Console.WriteLine($"未知命令: {command}");
                         ShowHelp();
@@ -90,6 +97,172 @@ namespace dotnet2017
             {
                 Console.WriteLine($"錯誤: {ex.Message}");
             }
+        }
+
+        private static void MSBuildAndRun(string projectPath="")
+        {
+            if (!File.Exists(projectPath))
+            {
+                // 如果指定的專案檔案不存在，嘗試在當前目錄尋找 .csproj 檔案
+                string file = FindProjectFile();
+                if (string.IsNullOrEmpty(file))
+                {
+                    Console.WriteLine($"錯誤: 找不到專案檔案: {projectPath}");
+                    return;
+                }
+                // 使用找到的專案檔案
+                projectPath = file;
+            }
+
+            string projectDirectory = Path.GetDirectoryName(Path.GetFullPath(projectPath));
+            string projectFileName = Path.GetFileName(projectPath);
+
+            // 尋找 MSBuild
+            string msbuildPath = FindMSBuild();
+            if (string.IsNullOrEmpty(msbuildPath))
+            {
+                Console.WriteLine("錯誤: 找不到 MSBuild.exe");
+                Console.WriteLine("請確保已安裝 Visual Studio 或 .NET Framework SDK");
+                return;
+            }
+
+            Console.WriteLine($"使用 MSBuild: {msbuildPath}");
+            Console.WriteLine($"建置專案: {projectFileName}");
+            Console.WriteLine();
+
+            // 執行 MSBuild
+            ProcessStartInfo buildInfo = new ProcessStartInfo
+            {
+                FileName = msbuildPath,
+                Arguments = $"\"{projectPath}\" /p:Configuration=Debug /v:m",
+                WorkingDirectory = projectDirectory,
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true
+            };
+
+            using (Process buildProcess = Process.Start(buildInfo))
+            {
+                string output = buildProcess.StandardOutput.ReadToEnd();
+                string error = buildProcess.StandardError.ReadToEnd();
+                buildProcess.WaitForExit();
+
+                Console.WriteLine(output);
+
+                if (buildProcess.ExitCode != 0)
+                {
+                    Console.WriteLine("建置失敗！");
+                    if (!string.IsNullOrEmpty(error))
+                    {
+                        Console.WriteLine(error);
+                    }
+                    return;
+                }
+            }
+
+            Console.WriteLine("建置成功！");
+            Console.WriteLine();
+
+            // 找到輸出的執行檔
+            string outputPath = Path.Combine(projectDirectory, "bin", "Debug");
+            string projectName = Path.GetFileNameWithoutExtension(projectPath);
+            string exePath = Path.Combine(outputPath, $"{projectName}.exe");
+
+            if (!File.Exists(exePath))
+            {
+                Console.WriteLine($"警告: 找不到執行檔: {exePath}");
+                Console.WriteLine("這可能是一個類別庫專案，無法直接執行。");
+                return;
+            }
+
+            // 執行程式
+            Console.WriteLine($"執行: {exePath}");
+            Console.WriteLine("================================");
+            Console.WriteLine();
+
+            ProcessStartInfo runInfo = new ProcessStartInfo
+            {
+                FileName = exePath,
+                WorkingDirectory = outputPath,
+                UseShellExecute = false
+            };
+
+            using (Process runProcess = Process.Start(runInfo))
+            {
+                runProcess.WaitForExit();
+            }
+
+            Console.WriteLine();
+            Console.WriteLine("================================");
+            Console.WriteLine("程式執行完畢");
+        }
+
+        private static string FindProjectFile()
+        {
+            string currentDirectory = Directory.GetCurrentDirectory();
+            var csprojFiles = Directory.GetFiles(currentDirectory, "*.csproj",SearchOption.AllDirectories);
+            if (csprojFiles.Length == 0)
+            {
+                Console.WriteLine("錯誤: 在當前目錄找不到任何 .csproj 檔案");
+                return null;
+            }
+            else if (csprojFiles.Length > 1)
+            {
+                Console.WriteLine("警告: 在當前目錄找到多個 .csproj 檔案，將使用第一個找到的檔案");
+            }
+            return csprojFiles[0];
+        }
+
+        private static string FindMSBuild()
+        {
+            // 嘗試尋找不同版本的 MSBuild
+            var possiblePaths = new List<string>
+            {
+                // Visual Studio 2022
+                @"C:\Program Files\Microsoft Visual Studio\2022\Enterprise\MSBuild\Current\Bin\MSBuild.exe",
+                @"C:\Program Files\Microsoft Visual Studio\2022\Professional\MSBuild\Current\Bin\MSBuild.exe",
+                @"C:\Program Files\Microsoft Visual Studio\2022\Community\MSBuild\Current\Bin\MSBuild.exe",
+
+                // Visual Studio 2019
+                @"C:\Program Files (x86)\Microsoft Visual Studio\2019\Enterprise\MSBuild\Current\Bin\MSBuild.exe",
+                @"C:\Program Files (x86)\Microsoft Visual Studio\2019\Professional\MSBuild\Current\Bin\MSBuild.exe",
+                @"C:\Program Files (x86)\Microsoft Visual Studio\2019\Community\MSBuild\Current\Bin\MSBuild.exe",
+
+                // Visual Studio 2017
+                @"C:\Program Files (x86)\Microsoft Visual Studio\2017\Enterprise\MSBuild\15.0\Bin\MSBuild.exe",
+                @"C:\Program Files (x86)\Microsoft Visual Studio\2017\Professional\MSBuild\15.0\Bin\MSBuild.exe",
+                @"C:\Program Files (x86)\Microsoft Visual Studio\2017\Community\MSBuild\15.0\Bin\MSBuild.exe",
+
+                // .NET Framework
+                @"C:\Program Files (x86)\MSBuild\14.0\Bin\MSBuild.exe",
+                @"C:\Windows\Microsoft.NET\Framework\v4.0.30319\MSBuild.exe",
+                @"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\MSBuild.exe"
+            };
+
+            foreach (string path in possiblePaths)
+            {
+                if (File.Exists(path))
+                {
+                    return path;
+                }
+            }
+
+            // 嘗試從環境變數尋找
+            string pathEnv = Environment.GetEnvironmentVariable("PATH");
+            if (!string.IsNullOrEmpty(pathEnv))
+            {
+                foreach (string dir in pathEnv.Split(';'))
+                {
+                    string msbuildPath = Path.Combine(dir, "MSBuild.exe");
+                    if (File.Exists(msbuildPath))
+                    {
+                        return msbuildPath;
+                    }
+                }
+            }
+
+            return null;
         }
 
         static string GetDefaultSolutionName()
@@ -146,6 +319,7 @@ namespace dotnet2017
             Console.WriteLine("  dotnet2017 sln MySolution");
             Console.WriteLine("  dotnet2017 sln              # 使用當前目錄名稱");
             Console.WriteLine("  dotnet2017 add MySolution.sln MyApp\\MyApp.csproj");
+            Console.WriteLine("  dotnet2017 run MyApp\\MyApp.csproj");
         }
 
         static void CreateNewProject(string type, string projectName, string outputPath)
