@@ -420,6 +420,19 @@ namespace dotnet2017
             return sb.ToString();
         }
 
+        static string CreateAppConfig()
+        {
+            var sb = new StringBuilder();
+            sb.AppendLine("<?xml version=\"1.0\" encoding=\"utf-8\" ?>");
+            sb.AppendLine("<configuration>");
+            sb.AppendLine("    <startup>");
+            sb.AppendLine("        <supportedRuntime version=\"v4.0\" sku=\".NETFramework,Version=v4.8.1\" />");
+            sb.AppendLine("    </startup>");
+            sb.AppendLine("</configuration>");
+
+            return sb.ToString();
+        }
+
         static string CreateAssemblyInfo(string projectName)
         {
             var sb = new StringBuilder();
